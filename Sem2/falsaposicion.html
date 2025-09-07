@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Método de Falsa Posición</title>
+    <script src="https://cdn.jsdelivr.net/npm/mathjs@11.11.0/lib/browser/math.js"></script>
+    <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+    <style>
+        /* Sección 1: Estilos CSS para la interfaz */
+        :root {
+            --bg: #f5f7fa;
+            --card: #ffffff;
+            --ink: #1f2937;
+            --muted: #6b7280;
+            --pri: #2563eb;
+            --pri-ink: #fff;
+            --ok: #16a34a;
+            --warn: #f59e0b;
+            --err: #dc2626;
+            --radius: 14px;
+            --pad: 16px;
+            --shadow: 0 10px 25px rgba(0, 0, 0, .08);
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Helvetica, Arial
+        }
+
+        header {
+            background: linear-gradient(90deg, #1d4ed8, #2563eb);
+            color: #fff;
+            padding: 20px 24px;
+            border-bottom: 5px solid #1e40af
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+            letter-spacing: .3px
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 24px auto;
+            padding: 0 16px
+        }
+
+        .card {
+            background: var(--card);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: var(--pad);
+            margin-bottom: 18px
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 12px;
+            align-items: center
+        }
+
+        .row+.row {
+            margin-top: 10px
+        }
+
+        label {
+            font-weight: 600;
+            color: var(--muted)
+        }
+
+        input[type=text],
+        input[type=number],
+        select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            background: #fff;
+            color: var(--ink)
+        }
+
+        input::placeholder {
+            color: #9ca3af
+        }
+
+        .btn {
+            border: 0;
+            border-radius: 12px;
+            padding: 10px 14px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, .06)
+        }
+
+        .btn-primary {
+            background: var(--pri);
+            color: var(--pri-ink)
+        }
+
+        .btn-ghost {
+            background: #eef2ff;
+            color: #1e3a8a
+        }
+
+        .btn-lite {
+            background: #f3f4f6;
+            color: #111827
+        }
+
+        .btn-danger {
+            background: #fee2e2;
+            color: #991b1b
+        }
+
+        .btn:disabled {
+            opacity: .55;
+            cursor: not-allowed
+        }
+
+        .keypad {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 8px
+        }
+
+        .keypad button {
+            padding: 6px 10px;
+            border-radius: 10px;
+            border: 1px solid #e5e7eb;
+            background: #fff;
+            cursor: pointer
+        }
+
+        .muted {
+            color: var(--muted)
+        }
+
+        .hint {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 6px
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #0f172a;
+            font-weight: 600
+        }
+
+        .pill.ok {
+            background: #ecfdf5;
+            color: #065f46
+        }
+
+        .pill.err {
+            background: #fef2f2;
+            color: #991b1b
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse
+        }
+
+        th,
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #eef2f7;
+            text-align: center
+        }
+
+        thead th {
+            position: sticky;
+            top: 0;
+            background: #f8fafc;
+            z-index: 1
+        }
+
+        tbody tr:nth-child(even) {
+            background: #fafafa
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap
+        }
+
+        #graf {
+            height: 460px;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px
+        }
+
+        .stack {
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+        
+        /* Nuevos estilos para decimales */
+        .decimales-group {
+            grid-column: span 3;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Método de Falsa Posición</h1>
+    </header>
+    <main>
+        <section class="card">
+            <div class="row" style="row-gap:10px">
+                <div class="stack" style="grid-column: span 12;">
+                    <label for="fx">Función f(x)</label>
+                    <input id="fx" type="text" value="(9.81*x/15)*(1-exp(-(15/x)*10))-36" placeholder="Ej: x^3 - 7*x + 1,  exp(x) - 3,  sqrt(x) - 2" />
+                    <div class="keypad">
+                        <button type="button" data-insert="x">x</button>
+                        <button type="button" data-insert="+">+</button>
+                        <button type="button" data-insert="-">−</button>
+                        <button type="button" data-insert="*">×</button>
+                        <button type="button" data-insert="/">÷</button>
+                        <button type="button" data-insert="^">^</button>
+                        <button type="button" data-insert="(">(</button>
+                        <button type="button" data-insert=")">)</button>
+                        <button type="button" data-insert="sqrt(">sqrt(</button>
+                        <button type="button" data-insert="exp(">exp(</button>
+                        <button type="button" data-insert="log(">ln(</button>
+                        <button type="button" data-insert="log10(">log10(</button>
+                        <button type="button" data-insert="sin(">sin(</button>
+                        <button type="button" data-insert="cos(">cos(</button>
+                        <button type="button" data-insert="tan(">tan(</button>
+                        <button type="button" data-insert="abs(">abs(</button>
+                        <button type="button" data-insert="pi">π</button>
+                        <button type="button" data-insert="e">e</button>
+                    </div>
+                </div>
+                <div style="grid-column: span 3;">
+                    <label for="xmin">x min (para graficar)</label>
+                    <input id="xmin" type="number" step="any" value="50" />
+                </div>
+                <div style="grid-column: span 3;">
+                    <label for="xmax">x max (para graficar)</label>
+                    <input id="xmax" type="number" step="any" value="65" />
+                </div>
+                <div style="grid-column: span 3;">
+                    <label for="es">εs – Error deseado</label>
+                    <input id="es" type="number" step="any" value="0.001" />
+                </div>
+                <div class="decimales-group">
+                    <label for="decimales">Decimales a mostrar</label>
+                    <select id="decimales">
+                        <option value="2">2 decimales</option>
+                        <option value="4" selected>4 decimales</option>
+                        <option value="6">6 decimales</option>
+                        <option value="8">8 decimales</option>
+                        <option value="9">9 decimales</option>
+                        <option value="10">10 decimales</option>
+                    </select>
+                </div>
+                <div style="grid-column: span 3;">
+                    <label for="tipoError">Tipo de error</label>
+                    <select id="tipoError">
+                        <option value="relativo_porcentual">Relativo Porcentual (%)</option>
+                        <option value="relativo_simple">Relativo</option>
+                    </select>
+                </div>
+                <div class="toolbar" style="grid-column: span 12; margin-top:6px">
+                    <button class="btn btn-primary" id="btn-graficar">Graficar</button>
+                </div>
+                <div style="grid-column: span 3;">
+                    <label for="xl">a</label>
+                    <input id="xl" type="number" step="any" placeholder="Valor de a" />
+                </div>
+                <div style="grid-column: span 3;">
+                    <label for="xu">b</label>
+                    <input id="xu" type="number" step="any" placeholder="Valor de b" />
+                </div>
+                <div style="grid-column: span 6; display:flex; gap:8px; align-items:flex-end;">
+                    <button class="btn btn-lite" id="btn-apply-interval">Aplicar Intervalo</button>
+                    <button class="btn btn-lite" id="btn-auto">Encontrar intervalo automáticamente</button>
+                </div>
+                <div class="toolbar" style="grid-column: span 12; margin-top:6px">
+                    <button class="btn btn-ghost" id="btn-limpiar">Limpiar intervalo</button>
+                    <button class="btn btn-primary" id="btn-resolver" disabled>Resolver (Falsa Posición)</button>
+                </div>
+                <div style="grid-column: span 12; display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:4px">
+                    <span class="muted">Ejemplos rápidos:</span>
+                    <button class="btn btn-lite" data-example='{"fx":"(((9.81 * x) / 15) * (1 - exp((-15 * 10) / x))) - 36","xmin":0,"xmax":50}'>(((9.81 * x) / 15) * (1 - exp((-15 * 10) / x))) - 36</button>
+                    <button class="btn btn-lite" data-example='{"fx":"1 - ((400 * (3 + x)) / (9.81 * (3 * x + (x^2) / 2)^3))","xmin":0,"xmax":50}'>
+                        1 - ((400 * (3 + x)) / (9.81 * (3 * x + (x^2) / 2)^3))
+                        </button>
+                        
+                </div>
+                <div style="grid-column: span 12;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+                    <span id="badge-intervalo" class="pill">Intervalo: —</span>
+                    <span id="badge-signo" class="pill">Cambio de signo: —</span>
+                    <span id="badge-root" class="pill ok" style="display:none">Raíz ≈ <span id="root-val"></span></span>
+                </div>
+            </div>
+        </section>
+        <section class="card">
+            <div id="graf"></div>
+            <div class="hint">Tip: haz <strong>click en el gráfico</strong> para fijar <em>a</em> y <em>b</em> (dos clics). Puedes mover el zoom y panear.</div>
+        </section>
+        <section class="card">
+            <h3 style="margin:0 0 8px 0">Tabla de Iteraciones</h3>
+            <div style="overflow:auto;max-height:420px;border:1px solid #eef2f7;border-radius:12px">
+                <table id="tabla">
+                    <thead>
+                        <tr>
+                            <th>i</th>
+                            <th>a</th>
+                            <th>b</th>
+                            <th>f(a)</th>
+                            <th>f(b)</th>
+                            <th>xk</th>
+                            <th>f(xk)</th>
+                            <th id="error-header">εa (%)</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+        
+    </main>
+    <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjs@12.4.2/lib/browser/math.js"></script>
+<script>
+        // Sección 3: Lógica de JavaScript y Algoritmo
+        // ---------- Helpers UI ----------
+        const $ = (sel) => document.querySelector(sel);
+        
+        // Función para formatear números con la precisión seleccionada
+        const fmt = (v) => {
+            if (!Number.isFinite(v)) return '—';
+            const decimales = parseInt(document.getElementById("decimales").value, 10);
+            return Number(v).toFixed(decimales);
+        };
+        
+        const fmtRow = (v) => {
+            if (!Number.isFinite(v)) return '—';
+            const decimales = parseInt(document.getElementById("decimales").value, 10);
+            return Number(v).toFixed(decimales);
+        };
+        
+        const fmtErr = (v) => {
+            if (v === null || !Number.isFinite(v)) return '—';
+            const decimales = parseInt(document.getElementById("decimales").value, 10);
+            return Number(v).toFixed(decimales);
+        };
+        
+        const fxInput = $('#fx');
+        const xminInput = $('#xmin');
+        const xmaxInput = $('#xmax');
+        const xlInput = $('#xl');
+        const xuInput = $('#xu');
+        const esInput = $('#es');
+        const tipoErrorSelect = $('#tipoError');
+        const decimalesSelect = $('#decimales');
+        const errorHeader = $('#error-header');
+        const btnGraficar = $('#btn-graficar');
+        const btnApplyInterval = $('#btn-apply-interval');
+        const btnAuto = $('#btn-auto');
+        const btnLimpiar = $('#btn-limpiar');
+        const btnResolver = $('#btn-resolver');
+        const badgeIntervalo = $('#badge-intervalo');
+        const badgeSigno = $('#badge-signo');
+        const badgeRoot = $('#badge-root');
+        const rootVal = $('#root-val');
+        const tbody = document.querySelector('#tabla tbody');
+        
+        // Actualizar el encabezado de error según el tipo seleccionado
+        function updateErrorHeader() {
+            const tipoError = tipoErrorSelect.value;
+            errorHeader.textContent = tipoError === 'relativo_porcentual' ? 'εa (%)' : 'εa';
+        }
+        
+        tipoErrorSelect.addEventListener('change', updateErrorHeader);
+        
+        document.addEventListener('click', (e) => {
+            if (e.target.matches('[data-insert]')) {
+                const ins = e.target.getAttribute('data-insert');
+                insertAtCursor(fxInput, ins);
+                fxInput.focus();
+            }
+        });
+        
+        function insertAtCursor(inp, text) {
+            const start = inp.selectionStart ?? inp.value.length;
+            const end = inp.selectionEnd ?? inp.value.length;
+            const before = inp.value.slice(0, start);
+            const after = inp.value.slice(end);
+            inp.value = before + text + after;
+            const pos = start + text.length;
+            inp.setSelectionRange(pos, pos);
+        }
+        
+        // ---------- Evaluación segura con math.js ----------
+        function compileFunc() {
+            try {
+                return math.parse(fxInput.value).compile();
+            } catch (err) {
+                alert('Error en la función: ' + err.message);
+                throw err;
+            }
+        }
+        
+        function fxAt(compiled, x) {
+            try {
+                return compiled.evaluate({
+                    x
+                });
+            } catch (_) {
+                return NaN;
+            }
+        }
+        
+        // ---------- Estado de intervalo ----------
+        let state = {
+            xl: null,
+            xu: null,
+            compiled: null,
+            xs: [],
+            ys: [],
+            kpoints: []
+        };
+        
+        function resetInterval() {
+            state.xl = null;
+            state.xu = null;
+            state.kpoints = [];
+            xlInput.value = '';
+            xuInput.value = '';
+            updateBadges();
+            draw();
+        }
+        
+        function setXlXu(val) {
+            if (state.xl === null) {
+                state.xl = val;
+            } else if (state.xu === null) {
+                state.xu = val;
+            } else {
+                const dL = Math.abs(val - state.xl);
+                const dU = Math.abs(val - state.xu);
+                if (dL < dU) state.xl = val;
+                else state.xu = val;
+            }
+            xlInput.value = state.xl;
+            xuInput.value = state.xu;
+            updateBadges();
+            draw();
+        }
+        
+        function updateBadges() {
+            const {
+                xl,
+                xu,
+                compiled
+            } = state;
+            if (xl == null || xu == null) {
+                badgeIntervalo.textContent = 'Intervalo: —';
+                badgeSigno.textContent = 'Cambio de signo: —';
+                btnResolver.disabled = true;
+                return;
+            }
+            const xlNorm = Math.min(xl, xu);
+            const xuNorm = Math.max(xl, xu);
+            const fxl = fxAt(compiled, xlNorm);
+            const fxu = fxAt(compiled, xuNorm);
+            const sig = (isFinite(fxl) && isFinite(fxu) && fxl * fxu < 0);
+            badgeIntervalo.textContent = `Intervalo: a = ${fmt(xlNorm)}, b = ${fmt(xuNorm)}`;
+            badgeSigno.textContent = sig ? 'Cambio de signo: ✔️' : 'Cambio de signo: ❌';
+            btnResolver.disabled = !sig;
+        }
+        
+        // ---------- Graficar ----------
+        function plot() {
+            state.compiled = compileFunc();
+            const xmin = parseFloat(xminInput.value);
+            const xmax = parseFloat(xmaxInput.value);
+            const N = 1000;
+            const xs = [],
+                ys = [];
+            for (let i = 0; i <= N; i++) {
+                const x = xmin + (i * (xmax - xmin)) / N;
+                const y = fxAt(state.compiled, x);
+                xs.push(x);
+                ys.push((Number.isFinite(y) ? y : NaN));
+            }
+            state.xs = xs;
+            state.ys = ys;
+            badgeRoot.style.display = 'none';
+            draw();
+        }
+        
+        function draw() {
+            const {
+                xs,
+                ys,
+                xl,
+                xu,
+                kpoints
+            } = state;
+            const trace = {
+                x: xs,
+                y: ys,
+                type: 'scatter',
+                mode: 'lines',
+                line: {
+                    width: 2
+                },
+                name: 'f(x)'
+            };
+            const ktrace = {
+                x: kpoints.map(p => p.x),
+                y: kpoints.map(p => p.y),
+                type: 'scatter',
+                mode: 'markers+lines',
+                marker: {
+                    size: 6
+                },
+                name: 'xk'
+            };
+            const shapes = [];
+            if (xl != null) shapes.push(vline(xl, '#16a34a'));
+            if (xu != null) shapes.push(vline(xu, '#dc2626'));
+            const yValid = ys.filter(v => Number.isFinite(v));
+            let ymin = yValid.length ? Math.min(...yValid) : -1;
+            let ymax = yValid.length ? Math.max(...yValid) : 1;
+            if (!Number.isFinite(ymin) || !Number.isFinite(ymax) || Math.abs(ymax - ymin) < 1e-6) {
+                ymin = -1;
+                ymax = 1;
+            }
+            const pad = (ymax - ymin) * 0.1;
+            ymin -= pad;
+            ymax += pad;
+            Plotly.newPlot('graf', [trace, ktrace], {
+                margin: {
+                    l: 48,
+                    r: 16,
+                    t: 24,
+                    b: 40
+                },
+                xaxis: {
+                    title: 'x',
+                    zeroline: true,
+                    zerolinecolor: '#000'
+                },
+                yaxis: {
+                    title: 'f(x)',
+                    range: [ymin, ymax],
+                    zeroline: true,
+                    zerolinecolor: '#000'
+                },
+                shapes,
+                plot_bgcolor: '#fff',
+                paper_bgcolor: '#fff'
+            }, {
+                responsive: true,
+                displaylogo: false
+            });
+        }
+        
+        function vline(x, color) {
+            return {
+                type: 'line',
+                x0: x,
+                x1: x,
+                y0: 0,
+                y1: 1,
+                xref: 'x',
+                yref: 'paper',
+                line: {
+                    color,
+                    width: 2,
+                    dash: 'dot'
+                }
+            };
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            const gd = document.getElementById('graf');
+            const ensureOn = () => {
+                if (typeof gd.on === 'function') {
+                    return true;
+                }
+                return false;
+            };
+            const tryBind = () => {
+                if (ensureOn()) {
+                    gd.on('plotly_click', (ev) => {
+                        if (ev && ev.points && ev.points.length) {
+                            const x = ev.points[0].x;
+                            setXlXu(x);
+                        }
+                    });
+                } else {
+                    setTimeout(tryBind, 100);
+                }
+            };
+            tryBind();
+        });
+        
+        // ---------- Auto intervalo ----------
+        function autoBracket() {
+            const {
+                xs,
+                compiled
+            } = state;
+            if (!xs.length) {
+                alert('Primero grafica la función.');
+                return;
+            }
+            for (let i = 1; i < xs.length; i++) {
+                const x0 = xs[i - 1],
+                    x1 = xs[i];
+                const y0 = fxAt(compiled, x0);
+                const y1 = fxAt(compiled, x1);
+                if (Number.isFinite(y0) && Number.isFinite(y1) && y0 * y1 < 0) {
+                    state.xl = x0;
+                    state.xu = x1;
+                    xlInput.value = state.xl;
+                    xuInput.value = state.xu;
+                    updateBadges();
+                    draw();
+                    return;
+                }
+            }
+            alert('No se encontró cambio de signo en el rango graficado. Ajusta x min / x max.');
+        }
+        
+        // ---------- Falsa Posición ----------
+        function falsePosition() {
+            const {
+                compiled
+            } = state;
+            let xl = state.xl,
+                xu = state.xu; //limintes
+            if (xl > xu) {
+                [xl, xu] = [xu, xl];
+            }
+            if (xl == null || xu == null) {
+                alert('Selecciona xl y xu con clic en el gráfico o usa el auto-intervalo.');
+                return;
+            }
+            const es = parseFloat(esInput.value); // tolerancia de error
+            const tipoError = tipoErrorSelect.value; // tipo de error
+            const maxIter = 100; ///maximas iteraciones
+            tbody.innerHTML = ''; //limpiar tabla html
+            state.kpoints = []; //limpiar puntods grafcios
+            let xrPrev = null; //aproximacion anterior
+            let xr = null; //aproximacion actual
+            const rows = []; //save resultados
+            for (let i = 1; i <= maxIter; i++) {
+                // Cálculo de f(xl) y f(xu): Se evalúa la función en los límites del intervalo actual.
+                const fxl = fxAt(compiled, xl);
+                const fxu = fxAt(compiled, xu);
+                // ----------------------------------------------------
+                // FÓRMULA PRINCIPAL DEL MÉTODO DE FALSA POSICIÓN
+                // ----------------------------------------------------
+                xr = xu - (fxu * (xl - xu)) / (fxl - fxu);
+                // Cálculo de f(xk): Se evalúa la función en la nueva aproximación (xr).
+                const fxr = fxAt(compiled, xr);
+                let ea = null;
+                // ----------------------------------------------------
+                // FÓRMULA DEL ERROR APROXIMADO εa
+                // ----------------------------------------------------
+                if (xrPrev !== null && isFinite(xr)) {
+                    ea = Math.abs((xr - xrPrev) / xr);
+                    if (tipoError === 'relativo_porcentual') {
+                        ea *= 100; // Convertir a porcentaje si se seleccionó esa opción
+                    }
+                }
+                rows.push({
+                    i,
+                    xl,
+                    fxl,
+                    xu,
+                    fxu,
+                    xr,
+                    fxr,
+                    ea
+                });
+                state.kpoints.push({
+                    x: xr,
+                    y: fxr
+                });
+                if (ea !== null && ea < es) {
+                    break;
+                }
+                if (fxr === 0) {
+                    break;
+                }
+                // Actualizar intervalo: Se determina qué parte del intervalo [xl, xu] contiene la raíz,
+                // usando el cambio de signo de f(x). El nuevo intervalo será [xl, xr] o [xr, xu].
+                if (fxl * fxr < 0) {
+                    xu = xr;
+                } else {
+                    xl = xr;
+                }
+                xrPrev = xr;
+            }
+            tbody.innerHTML = rows.map(r => `<tr>
+      <td>${r.i}</td>
+      <td>${fmtRow(r.xl)}</td>
+      <td>${fmtRow(r.xu)}</td>
+            <td>${fmtRow(r.fxl)}</td>
+      <td>${fmtRow(r.fxu)}</td>
+      <td>${fmtRow(r.xr)}</td>
+      <td>${fmtRow(r.fxr)}</td>
+      <td>${fmtErr(r.ea)}${tipoError === 'relativo_porcentual' ? '%' : ''}</td>
+      </tr>`).join('');
+            if (rows.length) {
+                const last = rows[rows.length - 1];
+                badgeRoot.style.display = 'inline-flex';
+                rootVal.textContent = `${fmtRow(last.xr)}  (f≈ ${fmtRow(last.fxr)})`;
+            }
+            draw();
+        }
+        
+        // ---------- Eventos ----------
+        btnGraficar.addEventListener('click', (e) => {
+            e.preventDefault();
+            plot();
+        });
+        
+        btnApplyInterval.addEventListener('click', (e) => {
+            e.preventDefault();
+            const valXl = parseFloat(xlInput.value);
+            const valXu = parseFloat(xuInput.value);
+            if (isFinite(valXl) && isFinite(valXu)) {
+                state.xl = Math.min(valXl, valXu);
+                state.xu = Math.max(valXl, valXu);
+                updateBadges();
+                draw();
+            } else {
+                alert('Por favor, introduce valores numéricos válidos para xl y xu.');
+            }
+        });
+        
+        btnAuto.addEventListener('click', (e) => {
+            e.preventDefault();
+            autoBracket();
+        });
+        
+        btnLimpiar.addEventListener('click', (e) => {
+            e.preventDefault();
+            resetInterval();
+        });
+        
+        btnResolver.addEventListener('click', (e) => {
+            e.preventDefault();
+            falsePosition();
+        });
+        
+        document.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-example]');
+            if (!btn) return;
+            const ex = JSON.parse(btn.getAttribute('data-example'));
+            fxInput.value = ex.fx;
+            xminInput.value = ex.xmin;
+            xmaxInput.value = ex.xmax;
+            plot();
+            resetInterval();
+        });
+        
+        // Inicializar
+        updateErrorHeader();
+        plot();
+        updateBadges();
+    </script>
+</body>
+</html>
